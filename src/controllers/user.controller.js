@@ -181,4 +181,75 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     }
 })
 
-export {registerUser, loginUser, logoutUser, refreshAccessToken}
+const changeCurrentPassword = asyncHandler(async (req, res) => {
+    const {oldPassword, newPassword} = req.body
+    const user = await User.findById(req.user?._id)
+    if(user.isPasswordCorrect(oldPassword)){
+        throw new ApiError(401, "Incorrect Password")
+    }
+    user.password = password
+
+    await user.save({validateBeforeSave: false})
+
+    return res
+})
+
+const getCurrentUser = asyncHandler(async(req, res) => {
+    return res.status(200).json(200, req.user, "Fetched current user")
+})
+
+const updateAccountDetails = asyncHandler(async (req, res) => {
+    const {fullName, email} = req.body
+
+    if(!fullName || !email){
+        throw new ApiError(400, "Need both email and full name")
+    }
+
+    const user = User.findByIdAndUpdate(req.user?._id, {
+        $set: {fullName: fullName, email: email}
+    }, {new: true})
+
+    return res.status(200).json(new ApiResponse(200, user, "updated user details"))
+})
+
+const updateUserAvatar = asyncHandler(async(req, res) => {
+    // get local path, upload to cloudinary and update the database
+    const avatarLocalPath = req.file?.path;
+
+    if(!avatarLocalPath){
+        throw new ApiError(401, "Some error occured")
+    }
+    const avatar = await uploadOnCloudinary(avatarLocalPath)
+
+    if(!avatar.url){
+        throw new ApiError(401, "Some error occured")
+    }
+
+    const user = await User.findByIdAndUpdate(req.user?._id, {
+        $set: {avatar: avatar.url}
+    }, {new: true}).select("-password")
+
+    return res.status(200).json(new ApiResponse(200, user, "Updated Avatar"))
+})  
+
+const updateUserCoverImage = asyncHandler(async(req, res) => {
+    // get local path, upload to cloudinary and update the database
+    const coverImageLocalPath = req.file?.path;
+
+    if(!coverImageLocalPath){
+        throw new ApiError(401, "Some error occured")
+    }
+    const coverImage = await uploadOnCloudinary(coverImageLocalPath)
+
+    if(!coverImage.url){
+        throw new ApiError(401, "Some error occured")
+    }
+
+    const user = await User.findByIdAndUpdate(req.user?._id, {
+        $set: {coverImage: coverImage.url}
+    }, {new: true}).select("-password")
+
+    return res.status(200).json(new ApiResponse(200, user, "Updated Cover Image"))
+})
+
+export {registerUser, loginUser, logoutUser, refreshAccessToken, getCurrentUser, changeCurrentPassword, updateAccountDetails, updateUserAvatar, updateUserCoverImage}
